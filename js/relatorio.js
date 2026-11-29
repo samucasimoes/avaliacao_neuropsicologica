@@ -800,27 +800,34 @@ const Relatorio = (function () {
     /* Local com espaço para o dia, o mês e o ano, e as assinaturas no fim da folha. */
     function assinaturas(bloco) {
       const pessoas = bloco.pessoas || [];
-      const alturaLocal = bloco.local ? e(14) : 0;
-      const alturaAssinaturas = pessoas.length ? e(36) : 0;
-      const alturaTotal = alturaLocal + alturaAssinaturas;
+      /* Da data até a linha da assinatura: perto, mas com espaço para assinar. */
+      const ateLinha = pessoas.length ? e(20) : 0;
+      const alturaTotal = (bloco.local ? e(6) : 0) + ateLinha + (pessoas.length ? e(14) : 0);
       garantirEspaco(alturaTotal + e(6));
       /* No fim da folha: a última linha (registro, ou o local sem assinaturas) fica a 10 mm
          da borda de baixo, abaixo do limite das outras folhas, para usar a folha inteira. */
-      const ateUltimaLinha = pessoas.length ? alturaLocal + e(22) + e(11) : 0;
+      const ateUltimaLinha = pessoas.length ? (bloco.local ? ateLinha : 0) + e(11) : 0;
       y = Math.max(y + e(6), altura - 10 - ateUltimaLinha);
+      /* Linhas de assinatura: uma por pessoa, no meio de cada coluna. */
+      const coluna = pessoas.length ? util / pessoas.length : util;
+      const meia = Math.min(34, coluna / 2 - 6);
+      const inicio = pessoas.length ? margem + coluna / 2 - meia : margem;
+      const fim = pessoas.length ? margem + util - coluna / 2 + meia : margem + util;
       if (bloco.local) {
         fonte("normal");
-        doc.text(textoPdf(bloco.local) + ", _______ de ________________________ de __________.", margem, y);
-        y += alturaLocal;
+        /* A data começa no início da primeira linha de assinatura e termina no fim da
+           última: o espaço do mês estica (ou encolhe) para fechar a largura. */
+        const antes = textoPdf(bloco.local) + ", _______ de ";
+        const depois = " de __________.";
+        let mes = 24;
+        while (mes > 8 && doc.getTextWidth(antes + "_".repeat(mes) + depois) > fim - inicio) mes--;
+        while (doc.getTextWidth(antes + "_".repeat(mes + 1) + depois) <= fim - inicio) mes++;
+        doc.text(antes + "_".repeat(mes) + depois, inicio, y);
+        y += ateLinha;
       }
       if (!pessoas.length) return;
-      fonte("normal");
-      doc.text("Atenciosamente,", margem, y);
-      y += e(22);
-      const coluna = util / pessoas.length;
       pessoas.forEach(function (pessoa, i) {
         const centro = margem + coluna * i + coluna / 2;
-        const meia = Math.min(34, coluna / 2 - 6);
         cor(COR.tinta, "draw");
         doc.setLineWidth(0.3);
         doc.line(centro - meia, y, centro + meia, y);
@@ -1209,7 +1216,6 @@ const Relatorio = (function () {
           break;
         case "assinaturas":
           if (bloco.local) linhaMesclada([bloco.local + ", ____ de ______________ de ______."], 1, false);
-          linhaMesclada(["Atenciosamente,"], 1, false);
           bloco.pessoas.forEach(function (p) { campo(p.nome, p.registro); });
           break;
       }

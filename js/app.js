@@ -158,11 +158,14 @@
 
   /* Marcada pelo Concluir e Imprimir Avaliação (vai junto com os campos para o banco e o .json). */
   const campoFinalizada = document.getElementById("campo-finalizada");
+  /* Marcada pelo Marcar como pendente: não conta as etapas 100% como concluída. */
+  const campoReaberta = document.getElementById("campo-reaberta");
 
   /* Situação no nome do arquivo: Concluído quando a avaliação foi concluída pelo botão ou
-     tem todas as etapas 100% preenchidas. */
+     tem todas as etapas 100% preenchidas (menos se foi marcada como pendente). */
   function situacaoArquivo() {
-    return campoFinalizada.checked || ordem.every(etapaCompleta) ? "Concluído" : "Pendente";
+    if (campoFinalizada.checked) return "Concluído";
+    return !campoReaberta.checked && ordem.every(etapaCompleta) ? "Concluído" : "Pendente";
   }
 
   /* Status no banco pela mesma regra. */
@@ -1022,6 +1025,7 @@
           return false;
         }
         campoFinalizada.checked = true;
+        campoReaberta.checked = false;
         alterado = true;
         gravarRascunho();
         gravarNoBanco();
@@ -1029,6 +1033,26 @@
       }
       imprimirRelatorio();
       return true;
+    },
+    /* Avaliações Concluídas > Marcar como pendente: volta a avaliação para as Pendentes
+       (desfaz o Concluir e não conta as etapas 100% até concluir de novo). */
+    marcarPendente: function (id) {
+      return gravarNoBanco()
+        .then(function () { return Banco.abrirAvaliacao(id); })
+        .then(function (dados) {
+          const campos = Object.assign({}, dados.campos || {}, { finalizada: false, reaberta: true });
+          return Banco.salvarAvaliacao(id, { campos: campos, status: "em_andamento" }, responsavelNome)
+            .then(function () {
+              /* Aberta no formulário: atualiza também (e destrava, se estava só para leitura). */
+              if (id !== avaliacaoId) return;
+              campoFinalizada.checked = false;
+              campoReaberta.checked = true;
+              definirAvaliacao(id, "em_andamento");
+              marcarConteudoSalvo(dados.secao);
+              definirSomenteLeitura(false);
+              gravarRascunho();
+            });
+        });
     },
     /* Páginas que saem no relatório desta avaliação (para escolher o que imprimir). */
     paginas: function (campos) {

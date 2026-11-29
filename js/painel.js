@@ -209,6 +209,7 @@
   const ICONE_LIXEIRA = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
   const ICONE_EDITAR = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16Z"/><path d="m13.5 6.5 4 4"/></svg>';
   const ICONE_OLHO = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const ICONE_DESFAZER = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>';
   const ICONE_IMPRESSORA = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></svg>';
 
   function seloStatus(av) {
@@ -399,6 +400,9 @@
         li.appendChild(lixeira);
         li.classList.add("com-lixeira");
       }
+      acoes.appendChild(botao("btn-light", ICONE_DESFAZER, "Marcar como pendente",
+        "Voltar a avaliação de " + nome + " para as Avaliações Pendentes, para continuar editando",
+        function (b) { marcarPendente(av, li, b, lista); }));
       acoes.appendChild(botao("btn-light", ICONE_OLHO, "Visualizar",
         "Abrir a avaliação de " + nome + " só para leitura",
         function () { abrirAvaliacao(av.id, li, { somenteLeitura: true }); }));
@@ -566,6 +570,27 @@
     pendenteImpressao = null;
     if (pedido && modalImprimir.returnValue !== "confirmar") pedido.origem.focus();
   });
+
+  /* ---------- Marcar como pendente (Avaliações Concluídas) ---------- */
+
+  function marcarPendente(av, li, b, lista) {
+    const nome = av.paciente || "paciente sem nome";
+    b.disabled = true;
+    window.Formulario.marcarPendente(av.id)
+      .then(function () {
+        li.classList.add("saindo");
+        setTimeout(function () {
+          li.remove();
+          filtrar(lista);
+        }, 320);
+        aviso("Avaliação de " + nome + " voltou para as Avaliações Pendentes.");
+      })
+      .catch(function (erro) {
+        console.error(erro);
+        b.disabled = false;
+        aviso("Não foi possível marcar como pendente: " + Banco.mensagemErro(erro));
+      });
+  }
 
   /* ---------- Excluir (com confirmação) ---------- */
 

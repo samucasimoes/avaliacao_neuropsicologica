@@ -215,6 +215,9 @@
           <!-- Marcada pelo botão Concluir e Imprimir Avaliação: a avaliação conta como Concluída
                mesmo com etapas incompletas. -->
           <input type="checkbox" name="finalizada" id="campo-finalizada" hidden tabindex="-1" aria-hidden="true">
+          <!-- Marcada pelo Marcar como pendente (Avaliações Concluídas): a avaliação fica Pendente
+               mesmo com todas as etapas 100%, até o Concluir e Imprimir Avaliação de novo. -->
+          <input type="checkbox" name="reaberta" id="campo-reaberta" hidden tabindex="-1" aria-hidden="true">
           <section class="secao" id="secao-dados">
             <div class="card-head">
               <h2 class="card-title">Dados do paciente</h2>

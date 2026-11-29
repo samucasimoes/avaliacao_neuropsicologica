@@ -808,16 +808,26 @@ const Relatorio = (function () {
          da borda de baixo, abaixo do limite das outras folhas, para usar a folha inteira. */
       const ateUltimaLinha = pessoas.length ? (bloco.local ? ateLinha : 0) + e(11) : 0;
       y = Math.max(y + e(6), altura - 10 - ateUltimaLinha);
+      /* Linhas de assinatura: uma por pessoa, no meio de cada coluna. */
+      const coluna = pessoas.length ? util / pessoas.length : util;
+      const meia = Math.min(34, coluna / 2 - 6);
+      const inicio = pessoas.length ? margem + coluna / 2 - meia : margem;
+      const fim = pessoas.length ? margem + util - coluna / 2 + meia : margem + util;
       if (bloco.local) {
         fonte("normal");
-        doc.text(textoPdf(bloco.local) + ", _______ de ________________________ de __________.", margem, y);
+        /* A data começa no início da primeira linha de assinatura e termina no fim da
+           última: o espaço do mês estica (ou encolhe) para fechar a largura. */
+        const antes = textoPdf(bloco.local) + ", _______ de ";
+        const depois = " de __________.";
+        let mes = 24;
+        while (mes > 8 && doc.getTextWidth(antes + "_".repeat(mes) + depois) > fim - inicio) mes--;
+        while (doc.getTextWidth(antes + "_".repeat(mes + 1) + depois) <= fim - inicio) mes++;
+        doc.text(antes + "_".repeat(mes) + depois, inicio, y);
         y += ateLinha;
       }
       if (!pessoas.length) return;
-      const coluna = util / pessoas.length;
       pessoas.forEach(function (pessoa, i) {
         const centro = margem + coluna * i + coluna / 2;
-        const meia = Math.min(34, coluna / 2 - 6);
         cor(COR.tinta, "draw");
         doc.setLineWidth(0.3);
         doc.line(centro - meia, y, centro + meia, y);

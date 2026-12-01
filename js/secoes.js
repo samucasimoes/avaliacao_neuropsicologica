@@ -505,6 +505,17 @@ const Secoes = (function () {
       return incapaz(linha) && coluna === b.incapaz.coluna;
     }
 
+    /* A linha puxa o valor de uma célula marcada "Incapaz de realizar" noutra tabela
+       (ex.: Trilha B da Atenção alternada). */
+    function puxaIncapaz(linha) {
+      return b.colunas.some(function (coluna, c) {
+        if (!puxado(linha, c) || digitadoAMao(linha, c)) return false;
+        const origem = origemPuxada(linha, c);
+        const bloco = origem.secao && origem.secao.bloco(origem.ref[1]);
+        return !!(bloco && bloco.incapaz && bloco.incapaz(origem.ref[2], origem.ref[3]));
+      });
+    }
+
     const caixasIncapaz = [];
 
     const acesso = {
@@ -638,6 +649,8 @@ const Secoes = (function () {
     function linhaCompleta(linha) {
       /* Não conseguiu fazer: não há tempo nem erros para preencher. */
       if (incapaz(linha)) return true;
+      /* Nem classificação, quando o "Incapaz de realizar" vem de outra tabela. */
+      if (puxaIncapaz(linha)) return true;
       /* opcional: a linha não conta para a aba ficar 100%. */
       if (linha.opcional) return true;
       return b.colunas.every(function (coluna, c) {
@@ -881,6 +894,11 @@ const Secoes = (function () {
       texto: function (chave, coluna) {
         const linha = porChave[chave];
         return linha ? celula(linha, coluna) : "";
+      },
+      /* A célula está marcada "Incapaz de realizar" (usado por quem puxa o valor dela). */
+      incapaz: function (chave, coluna) {
+        const linha = porChave[chave];
+        return !!linha && colunaIncapaz(linha, coluna);
       },
       preenchido: function () {
         return linhas.some(linhaDigitada);

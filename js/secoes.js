@@ -517,6 +517,7 @@ const Secoes = (function () {
     }
 
     const caixasIncapaz = [];
+    const classesPuxadas = [];
 
     const acesso = {
       num: function (chave, coluna) {
@@ -781,6 +782,7 @@ const Secoes = (function () {
                   linha.rotulo + ": " + opcao));
               });
               td.appendChild(grupo);
+              if (linha.puxar) classesPuxadas.push({ linha: linha, grupo: grupo });
             } else {
               const input = criar("input", "input input-tabela");
               input.name = nome(linha, c);
@@ -852,6 +854,16 @@ const Secoes = (function () {
             campo.disabled = marcado;
             campo.placeholder = marcado ? (c === b.incapaz.coluna ? b.incapaz.texto : "—") : "";
             campo.classList.toggle("input-incapaz", marcado);
+          });
+        });
+        /* "Incapaz de realizar" vindo de outra tabela: a classificação fica desmarcada e travada. */
+        classesPuxadas.forEach(function (item) {
+          const travado = puxaIncapaz(item.linha);
+          item.grupo.classList.toggle("travado", travado);
+          item.grupo.setAttribute("aria-disabled", String(travado));
+          item.grupo.querySelectorAll("input").forEach(function (radio) {
+            if (travado) radio.checked = false;
+            radio.disabled = travado;
           });
         });
         editaveis.forEach(function (s) {

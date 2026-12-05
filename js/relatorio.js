@@ -169,8 +169,9 @@ const Relatorio = (function () {
     const DIREITA_VALORES = margem + util - 2.5;
     /* Sem rodapé (não há numeração das páginas): o conteúdo vai até 16 mm do fim da folha. */
     const limite = altura - 16;
-    /* Registro embaixo da assinatura: a 7 mm da borda de baixo da folha. */
-    const BORDA_ASSINATURA = 7;
+    /* Registro embaixo da assinatura: encostado na borda de baixo da folha (a linha de base
+       do texto fica a 3 mm da borda). */
+    const BORDA_ASSINATURA = 3;
     /* Espaço para assinar entre o fim do texto e a linha de assinatura. */
     const ESPACO_ASSINAR = 20;
     linhas = linhas.map(function (linha) { return [linha[0], formatarDado(linha[0], linha[1])]; });

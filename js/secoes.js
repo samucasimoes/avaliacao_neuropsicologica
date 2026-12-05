@@ -959,6 +959,31 @@ const Secoes = (function () {
 
   function blocoTexto(secao, b) {
     const nome = secao.id + "-" + b.id;
+
+    /* Conclusão: mede a impressão da etapa enquanto digita e avisa quando o texto passa
+       do limite da folha (o fim do texto e as assinaturas vão para a folha seguinte). */
+    function avisarFolhas(campo, area) {
+      const aviso = criar("div", "aviso-referencia aviso-folhas");
+      aviso.setAttribute("role", "status");
+      aviso.hidden = true;
+      campo.appendChild(aviso);
+      let espera = null;
+      function conferir() {
+        clearTimeout(espera);
+        espera = setTimeout(function () {
+          const folhas = folhasNaImpressao(secao.id);
+          aviso.hidden = folhas < 2;
+          if (folhas > 1) {
+            aviso.textContent = "Limite da folha ultrapassado: o final do texto irá para a próxima folha, " +
+              "e as assinaturas irão junto, no fim dessa folha (a conclusão ocupará " + folhas + " folhas).";
+          }
+        }, 400);
+      }
+      area.addEventListener("input", conferir);
+      /* Avaliação aberta ou nova: o formulário é limpo (reset) e preenchido em seguida. */
+      form.addEventListener("reset", function () { setTimeout(conferir); });
+    }
+
     return {
       montar: function (container) {
         const campo = criar("div", "field");
@@ -973,6 +998,7 @@ const Secoes = (function () {
         area.title = b.rotulo;
         campo.appendChild(label);
         campo.appendChild(area);
+        if (b.avisoFolhas) avisarFolhas(campo, area);
         container.appendChild(campo);
       },
       texto: function () {
@@ -1495,7 +1521,7 @@ const Secoes = (function () {
         const pessoas = b.pessoas.map(function (pessoa, i) {
           return { nome: valorDe(nome(i + 1, "nome")), registro: valorDe(nome(i + 1, "registro")) };
         }).filter(function (p) { return p.nome || p.registro; });
-        return pessoas.length || b.local ? [{ tipo: "assinaturas", pessoas: pessoas, local: b.local || "" }] : [];
+        return pessoas.length ? [{ tipo: "assinaturas", pessoas: pessoas }] : [];
       }
     };
   }
@@ -1629,6 +1655,18 @@ const Secoes = (function () {
     const secao = porId[id];
     if (!secao || !secao.def.resultado) return null;
     return secao.def.resultado(secao.api);
+  }
+
+  /* Quantas folhas a etapa ocupa na impressão (1 se não der para medir). */
+  function folhasNaImpressao(id) {
+    const conteudo = relatorio(id);
+    if (!conteudo || typeof Relatorio === "undefined") return 1;
+    try {
+      return Relatorio.gerarPdf([], "", [conteudo], { semDados: true, contarFolhas: true }) || 1;
+    } catch (erro) {
+      console.warn("Não foi possível medir a impressão.", erro);
+      return 1;
+    }
   }
 
   /* Conteúdo da etapa para o relatório, ou null se não houver nada para imprimir.

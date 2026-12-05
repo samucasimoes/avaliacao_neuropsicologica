@@ -169,6 +169,10 @@ const Relatorio = (function () {
     const DIREITA_VALORES = margem + util - 2.5;
     /* Sem rodapé (não há numeração das páginas): o conteúdo vai até 16 mm do fim da folha. */
     const limite = altura - 16;
+    /* Registro embaixo da assinatura: a 7 mm da borda de baixo da folha. */
+    const BORDA_ASSINATURA = 7;
+    /* Espaço para assinar entre o fim do texto e a linha de assinatura. */
+    const ESPACO_ASSINAR = 20;
     linhas = linhas.map(function (linha) { return [linha[0], formatarDado(linha[0], linha[1])]; });
     const dados = {};
     linhas.forEach(function (linha) { dados[linha[0]] = linha[1]; });
@@ -467,8 +471,11 @@ const Relatorio = (function () {
       });
     }
 
-    /* Rótulo em negrito e o texto logo abaixo, sem borda. "compacto" usa espaços menores. */
-    function caixaTexto(rotulo, valor, compacto) {
+    /* Rótulo em negrito e o texto logo abaixo, sem borda. "compacto" usa espaços menores.
+       limiteFinal: até onde o texto pode ir na última folha (ex.: Conclusão, para as
+       assinaturas caberem embaixo). Se o fim do texto passar dele, as últimas linhas vão
+       para a folha seguinte, e as assinaturas vão junto. */
+    function caixaTexto(rotulo, valor, compacto, limiteFinal) {
       const passoTexto = e(compacto ? 5.3 : PASSO_LINHA);
       fonte("normal");
       const texto = doc.splitTextToSize(textoPdf(valor || "Não informado"), util);
@@ -483,7 +490,14 @@ const Relatorio = (function () {
 
       let inicio = 0;
       while (inicio < texto.length) {
-        const cabem = Math.max(1, Math.floor((limite - y) / passoTexto) + 1);
+        const resto = texto.length - inicio;
+        let cabem = Math.max(1, Math.floor((limite - y) / passoTexto) + 1);
+        if (limiteFinal !== undefined && resto <= cabem) {
+          const cabemNoFim = Math.floor((limiteFinal - y) / passoTexto) + 1;
+          /* O resto cabe na folha, mas não sobra espaço para as assinaturas: as duas
+             últimas linhas passam para a folha seguinte. */
+          if (resto > cabemNoFim) cabem = Math.max(1, resto - 2);
+        }
         const trecho = texto.slice(inicio, inicio + cabem);
         fonte(valor ? "normal" : "italic", valor ? COR.tinta : COR.suave);
         trecho.forEach(function (linhaTexto, i) {
@@ -797,35 +811,27 @@ const Relatorio = (function () {
       y += h + depoisDeBloco();
     }
 
-    /* Local com espaço para o dia, o mês e o ano, e as assinaturas no fim da folha. */
+    /* Linha de assinatura: o registro, embaixo dela, fica encostado no fim da folha
+       (abaixo do limite das outras folhas, para usar a folha inteira). */
+    function linhaAssinatura() {
+      return altura - BORDA_ASSINATURA - e(11);
+    }
+
+    /* Até onde o texto de cima pode ir na folha das assinaturas (espaço para assinar). */
+    function limiteAntesDasAssinaturas() {
+      return linhaAssinatura() - e(ESPACO_ASSINAR);
+    }
+
+    /* Só as linhas de assinatura, no fim da folha; sem espaço, vão para o fim da seguinte. */
     function assinaturas(bloco) {
       const pessoas = bloco.pessoas || [];
-      /* Da data até a linha da assinatura: perto, mas com espaço para assinar. */
-      const ateLinha = pessoas.length ? e(20) : 0;
-      const alturaTotal = (bloco.local ? e(6) : 0) + ateLinha + (pessoas.length ? e(14) : 0);
-      garantirEspaco(alturaTotal + e(6));
-      /* No fim da folha: a última linha (registro, ou o local sem assinaturas) fica a 10 mm
-         da borda de baixo, abaixo do limite das outras folhas, para usar a folha inteira. */
-      const ateUltimaLinha = pessoas.length ? (bloco.local ? ateLinha : 0) + e(11) : 0;
-      y = Math.max(y + e(6), altura - 10 - ateUltimaLinha);
-      /* Linhas de assinatura: uma por pessoa, no meio de cada coluna. */
-      const coluna = pessoas.length ? util / pessoas.length : util;
-      const meia = Math.min(34, coluna / 2 - 6);
-      const inicio = pessoas.length ? margem + coluna / 2 - meia : margem;
-      const fim = pessoas.length ? margem + util - coluna / 2 + meia : margem + util;
-      if (bloco.local) {
-        fonte("normal");
-        /* A data começa no início da primeira linha de assinatura e termina no fim da
-           última: o espaço do mês estica (ou encolhe) para fechar a largura. */
-        const antes = textoPdf(bloco.local) + ", _______ de ";
-        const depois = " de __________.";
-        let mes = 24;
-        while (mes > 8 && doc.getTextWidth(antes + "_".repeat(mes) + depois) > fim - inicio) mes--;
-        while (doc.getTextWidth(antes + "_".repeat(mes + 1) + depois) <= fim - inicio) mes++;
-        doc.text(antes + "_".repeat(mes) + depois, inicio, y);
-        y += ateLinha;
-      }
       if (!pessoas.length) return;
+      /* O texto de cima termina com uma folga de 8 mm (veja caixaTexto). */
+      if (y + e(ESPACO_ASSINAR - 8) > linhaAssinatura()) novaPagina();
+      y = linhaAssinatura();
+      /* Linhas de assinatura: uma por pessoa, no meio de cada coluna. */
+      const coluna = util / pessoas.length;
+      const meia = Math.min(34, coluna / 2 - 6);
       pessoas.forEach(function (pessoa, i) {
         const centro = margem + coluna * i + coluna / 2;
         cor(COR.tinta, "draw");
@@ -843,7 +849,9 @@ const Relatorio = (function () {
       switch (bloco.tipo) {
         case "caixas": caixas(bloco.caixas); break;
         case "tabela": tabela(bloco); break;
-        case "texto": caixaTexto(bloco.rotulo, bloco.texto); break;
+        case "texto":
+          caixaTexto(bloco.rotulo, bloco.texto, false, bloco.antesDasAssinaturas ? limiteAntesDasAssinaturas() : undefined);
+          break;
         case "lista": lista(bloco.itens, bloco.preencherFolha); break;
         case "escolhas": escolhas(bloco); break;
         case "escore": escore(bloco); break;
@@ -1073,6 +1081,11 @@ const Relatorio = (function () {
           parte.blocos.forEach(function (bloco, i) {
             if (bloco.soJunto && !parte.junto) return;
             if (bloco.tipo === "tabela" && i === parte.blocos.length - 1) bloco = Object.assign({}, bloco, { ultimoDaAba: true });
+            /* Texto logo antes das assinaturas (Conclusão): deixa espaço para elas na última folha. */
+            const seguinte = parte.blocos[i + 1];
+            if (bloco.tipo === "texto" && seguinte && seguinte.tipo === "assinaturas") {
+              bloco = Object.assign({}, bloco, { antesDasAssinaturas: true });
+            }
             desenharBloco(bloco);
           });
           espacamento = 1;
@@ -1082,6 +1095,8 @@ const Relatorio = (function () {
     /* A primeira página criada pelo jsPDF fica em branco: as folhas começam na segunda.
        Não há rodapé nem numeração das páginas. */
     doc.deletePage(1);
+    /* contarFolhas: só mede (ex.: aviso da Conclusão passando da folha). */
+    if (opcoes && opcoes.contarFolhas) return doc.getNumberOfPages();
 
     /* O título do PDF é o nome do arquivo: na impressão (que abre numa aba, sem baixar),
        o navegador usa ele como nome ao salvar ("Maria da Silva - 30-10-2026 - Pendente"). */
@@ -1215,7 +1230,6 @@ const Relatorio = (function () {
           campo(bloco.rotulo, bloco.valor, true);
           break;
         case "assinaturas":
-          if (bloco.local) linhaMesclada([bloco.local + ", ____ de ______________ de ______."], 1, false);
           bloco.pessoas.forEach(function (p) { campo(p.nome, p.registro); });
           break;
       }

@@ -1347,12 +1347,13 @@ const DEFINICOES = [
        seguinte (com a letra normal), em vez de diminuir a letra para caber numa folha só. */
     impressao: { variasFolhas: true },
     blocos: [
-      { tipo: "texto", id: "texto", rotulo: "Conclusão", alto: true, folha: true, semLimite: true, placeholder: "Escreva a conclusão da avaliação..." },
+      /* avisoFolhas: avisa quando o texto passa da folha (o fim do texto vai para a folha
+         seguinte, junto com as assinaturas). */
+      { tipo: "texto", id: "texto", rotulo: "Conclusão", alto: true, folha: true, semLimite: true, avisoFolhas: true, placeholder: "Escreva a conclusão da avaliação..." },
       {
         tipo: "assinaturas",
         id: "assinaturas",
-        /* Na impressão: local com espaço para o dia, o mês e o ano, e as assinaturas no fim da folha. */
-        local: "Rio de Janeiro",
+        /* Na impressão: só as linhas de assinatura, encostadas no fim da última folha. */
         pessoas: [
           { nome: "Vania Buksman", registro: "CRP 05/43969" },
           { nome: "Lelia Galvis", registro: "CRP 05/43970" }
